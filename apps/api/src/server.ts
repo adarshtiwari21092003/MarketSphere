@@ -1,4 +1,4 @@
-﻿
+
 import 'dotenv/config';
 import express, { Request, Response, NextFunction } from 'express';
 import cors from 'cors';
@@ -10,6 +10,9 @@ import { prisma } from './prisma';
 import authRouter, { requireAuth, requireRole } from './auth';
 
 const app = express();
+
+// Trust the single reverse proxy in front of this Render service.
+app.set('trust proxy', 1);
 
 app.use(helmet());
 app.use(cors({
