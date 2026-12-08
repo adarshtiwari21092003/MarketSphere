@@ -1,0 +1,263 @@
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  CUSTOMER
+  SELLER
+  WAREHOUSE
+  SUPPORT
+  ADMIN
+}
+
+enum OrderStatus {
+  PENDING
+  PAID
+  PROCESSING
+  SHIPPED
+  DELIVERED
+  CANCELLED
+  RETURN_REQUESTED
+  RETURNED
+  REFUNDED
+}
+
+enum PaymentStatus {
+  PENDING
+  SUCCEEDED
+  FAILED
+  REFUNDED
+}
+
+enum ReservationStatus {
+  ACTIVE
+  RELEASED
+  CONSUMED
+  EXPIRED
+}
+
+model User {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  passwordHash String
+  name         String
+  role         Role     @default(CUSTOMER)
+  createdAt    DateTime @default(now())
+
+  seller   Seller?
+  orders   Order[]
+  reviews  Review[]
+  cart     Cart?
+}
+
+model Seller {
+  id             String   @id @default(cuid())
+  userId         String   @unique
+  storeName      String
+  status         String   @default("PENDING")
+  commissionRate Decimal  @default(10)
+
+  user     User      @relation(fields: [userId], references: [id])
+  products Product[]
+}
+
+model Category {
+  id       String    @id @default(cuid())
+  name     String    @unique
+  products Product[]
+}
+
+model Product {
+  id          String   @id @default(cuid())
+  sellerId    String
+  categoryId  String
+  name        String
+  description String
+  price       Decimal
+  oldPrice    Decimal?
+  rating      Float    @default(0)
+  reviewCount Int      @default(0)
+  badge       String   @default("NEW")
+  imageUrl    String?
+  active      Boolean  @default(true)
+  createdAt   DateTime @default(now())
+
+  seller   Seller    @relation(fields: [sellerId], references: [id])
+  category Category  @relation(fields: [categoryId], references: [id])
+  variants Variant[]
+  reviews  Review[]
+
+  @@index([categoryId, active])
+  @@index([name])
+}
+
+model Variant {
+  id         String @id @default(cuid())
+  productId  String
+  sku        String @unique
+  attributes Json
+  stock      Int    @default(0)
+  reserved   Int    @default(0)
+
+  product      Product         @relation(fields: [productId], references: [id])
+  movements    StockMovement[]
+  reservations Reservation[]
+  cartItems    CartItem[]
+}
+
+model StockMovement {
+  id          String   @id @default(cuid())
+  variantId   String
+  quantity    Int
+  reason      String
+  referenceId String?
+  createdAt   DateTime @default(now())
+
+  variant Variant @relation(fields: [variantId], references: [id])
+
+  @@index([variantId, createdAt])
+}
+
+model Reservation {
+  id        String            @id @default(cuid())
+  variantId String
+  quantity  Int
+  status    ReservationStatus @default(ACTIVE)
+  expiresAt DateTime
+  createdAt DateTime          @default(now())
+
+  variant Variant @relation(fields: [variantId], references: [id])
+
+  @@index([variantId, status, expiresAt])
+}
+
+model Cart {
+  id        String  @id @default(cuid())
+  userId    String? @unique
+  sessionId String? @unique
+
+  user  User?      @relation(fields: [userId], references: [id])
+  items CartItem[]
+}
+
+model CartItem {
+  id        String @id @default(cuid())
+  cartId    String
+  variantId String
+  quantity  Int
+
+  cart    Cart    @relation(fields: [cartId], references: [id])
+  variant Variant @relation(fields: [variantId], references: [id])
+
+  @@unique([cartId, variantId])
+}
+
+model Order {
+  id              String      @id @default(cuid())
+  userId          String
+  customerEmail   String
+  customerName    String
+  shippingAddress String
+  status          OrderStatus @default(PENDING)
+  subtotal        Decimal
+  total           Decimal
+  createdAt       DateTime    @default(now())
+
+  user    User           @relation(fields: [userId], references: [id])
+  items   OrderItem[]
+  payment Payment?
+  returns ReturnRequest[]
+}
+
+model OrderItem {
+  id          String  @id @default(cuid())
+  orderId     String
+  variantId   String
+  productName String
+  quantity    Int
+  unitPrice   Decimal
+
+  order Order @relation(fields: [orderId], references: [id])
+}
+
+model Payment {
+  id                String        @id @default(cuid())
+  orderId           String        @unique
+  providerReference String?
+  idempotencyKey    String        @unique
+  status            PaymentStatus @default(PENDING)
+  amount            Decimal
+  createdAt         DateTime      @default(now())
+
+  order Order @relation(fields: [orderId], references: [id])
+}
+
+model Promotion {
+  id              String   @id @default(cuid())
+  code            String   @unique
+  discountPercent Int
+  active          Boolean  @default(true)
+  startsAt        DateTime?
+  endsAt          DateTime?
+}
+
+model ReturnRequest {
+  id        String   @id @default(cuid())
+  orderId   String
+  reason    String
+  status    String   @default("REQUESTED")
+  createdAt DateTime @default(now())
+
+  order Order @relation(fields: [orderId], references: [id])
+}
+
+model Review {
+  id        String   @id @default(cuid())
+  userId    String
+  productId String
+  rating    Int
+  comment   String?
+  createdAt DateTime @default(now())
+
+  user    User    @relation(fields: [userId], references: [id])
+  product Product @relation(fields: [productId], references: [id])
+
+  @@unique([userId, productId])
+}
+
+model Settlement {
+  id          String   @id @default(cuid())
+  sellerId    String
+  amount      Decimal
+  status      String   @default("PENDING")
+  periodStart DateTime
+  periodEnd   DateTime
+  createdAt   DateTime @default(now())
+}
+
+model AuditLog {
+  id         String   @id @default(cuid())
+  actorId    String?
+  action     String
+  resource   String
+  resourceId String?
+  metadata   Json?
+  createdAt  DateTime @default(now())
+
+  @@index([resource, resourceId])
+}
+
+model AiRequest {
+  id            String   @id @default(cuid())
+  userId        String?
+  promptVersion String
+  provider      String
+  status        String
+  createdAt     DateTime @default(now())
+}

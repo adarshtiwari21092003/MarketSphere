@@ -1,0 +1,37 @@
+node_modules
+.next
+dist
+.env
+.env.*.local
+__pycache__
+.pytest_cache
+coverage
+*.log
+.DS_Store
+
+# Local secrets
+.env.*
+!.env.example
+
+# Database dumps and backups
+*.dump
+*.bak
+*.backup
+*.backup_*
+*.backup-*
+*.pre-auth*
+*.inventory-backup.*
+*.before-*
+
+# Backup configurations
+docker-compose.pre-auth-backup.yml
+Dockerfile.api.backup
+
+# Backup files with extensions after .backup
+*.backup.*
+
+# Backup files with extensions after .backup
+*.backup.*
+
+# Authentication backup files
+*.auth-backup*

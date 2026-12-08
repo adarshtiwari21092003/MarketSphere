@@ -1,0 +1,76 @@
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: marketsphere
+      POSTGRES_PASSWORD: marketsphere
+      POSTGRES_DB: marketsphere
+    ports:
+      - "5434:5432"
+    volumes:
+      - "pgdata:/var/lib/postgresql/data"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U marketsphere -d marketsphere"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6380:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile.api
+    environment:
+      PORT: 4000
+      DATABASE_URL: postgresql://marketsphere:marketsphere@postgres:5432/marketsphere?schema=public
+      REDIS_URL: redis://redis:6379
+      WEB_ORIGIN: http://localhost:3001
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET must be set in root .env}
+      JWT_EXPIRES_IN: ${JWT_EXPIRES_IN:-15m}
+    ports:
+      - "4001:4000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  web:
+    build:
+      context: .
+      dockerfile: Dockerfile.web
+      args:
+        NEXT_PUBLIC_API_URL: http://localhost:4001/api/v1
+    environment:
+      NEXT_PUBLIC_API_URL: http://localhost:4001/api/v1
+    ports:
+      - "3001:3000"
+    depends_on:
+      - api
+
+  recommendations:
+    build:
+      context: ./services/recommendations
+      dockerfile: Dockerfile
+    ports:
+      - "8003:8000"
+
+  pricing:
+    build:
+      context: ./services/pricing
+      dockerfile: Dockerfile
+    ports:
+      - "8002:8001"
+
+volumes:
+  pgdata:
