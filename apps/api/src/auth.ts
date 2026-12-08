@@ -1,4 +1,4 @@
-﻿
+
 import { Router, Request, Response, NextFunction } from 'express';
 import bcrypt from 'bcryptjs';
 import jwt, { JwtPayload, SignOptions } from 'jsonwebtoken';
@@ -258,6 +258,12 @@ router.post('/register', authLimiter, async (req, res) => {
         }
       });
     }
+
+    console.error('[REGISTER_ERROR]', {
+      name: error?.name,
+      code: error?.code,
+      message: String(error?.message ?? 'Unknown error').replace(/postgres(?:ql)?:\/\/[^\s]+/gi, '[DATABASE_URL_REDACTED]')
+    });
 
     return res.status(500).json({
       error: {
