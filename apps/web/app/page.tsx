@@ -46,7 +46,14 @@ export default function Home(){
     body:JSON.stringify(payload)
    });
    const data=await response.json();
-   if(!response.ok)throw new Error(data.message||data.error||'Authentication failed');
+   if(!response.ok){
+  const errorMessage =
+    typeof data.message === 'string' ? data.message :
+    typeof data.error?.message === 'string' ? data.error.message :
+    typeof data.error === 'string' ? data.error :
+    `Authentication failed (HTTP ${response.status})`;
+  throw new Error(errorMessage);
+}
    const loggedInUser=data.data?.user;
    if(!loggedInUser)throw new Error('Account response was incomplete');
    setUser(loggedInUser);
